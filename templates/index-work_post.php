@@ -12,6 +12,27 @@
 ?>
 				<div id="page_single_work_<?php the_ID(); ?>" data-page-title="<?php the_title_attribute(); ?>" data-view-type="single" data-post-type="work" data-post-id="<?php the_ID(); ?>">
 <?php
+					// Slide images, links and meta are not covered by the_content()'s password check.
+					if (post_password_required()) : ?>
+					<div class="highlight_slides">
+						<div class="slide" data-slide="1">
+							<div class="highlight_text">
+								<div class="title_wrapper">
+									<div class="title">
+										<h2>
+											<?php the_title_attribute(); ?>
+										</h2>
+									</div>
+								</div>
+								<?php echo get_the_password_form(); ?>
+							</div>
+						</div>
+					</div>
+				</div>
+<?php
+						return;
+					endif;
+
 					$slideTotal = (int) get_post_meta( get_the_ID(), 'slideTotal', true );
 					$numberCount = 1; $slideCount = 1;
 
