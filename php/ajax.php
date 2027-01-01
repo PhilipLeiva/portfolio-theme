@@ -13,24 +13,39 @@
  * Must echo the response, and use wp_die function to complete the callback.
  * This is necessary for wp_ajax to complete the return.
  *
+ * This action is open to anonymous visitors and the nonce is public, so every
+ * value in the request is untrusted: post types are allow-listed, numbers are
+ * cast and post access is checked here.
+ *
  * https://codex.wordpress.org/AJAX_in_Plugins
  */
+
+// A request value as a string. Arrays and missing keys become ''.
+function portfoliotheme_ajax_input( $key ) {
+	return isset( $_POST[ $key ] ) && is_scalar( $_POST[ $key ] ) ? (string) wp_unslash( $_POST[ $key ] ) : '';
+}
+
+// Published posts are public; anything else needs permission to read it.
+// Password protection is handled by the templates.
+function portfoliotheme_ajax_can_view( $post ) {
+	if ( in_array( $post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
+		return false;
+	}
+	return 'publish' === $post->post_status || current_user_can( 'read_post', $post->ID );
+}
+
+// Sends the 404 template and ends the request.
+function portfoliotheme_ajax_not_found() {
+	status_header( 404 );
+	get_template_part( 'templates/index', '404' );
+	// wp_die() would otherwise reset the status to 200.
+	wp_die( '', '', array( 'response' => 404 ) );
+}
+
 add_action( 'wp_ajax_getAjaxData', 'getAjaxData' );
 add_action( 'wp_ajax_nopriv_getAjaxData', 'getAjaxData' );
 // Uses AJAX data object {action: fetch-data $_POST[ 'key' ]: value}
 function getAjaxData( ) {
-
-
-	function validateIntegerInput($input) {
-		$input = abs(intval($input));
-		filter_var($input, FILTER_SANITIZE_NUMBER_INT);
-		if (!is_int($input) && !filter_var($input, FILTER_VALIDATE_INT)) {
-			echo 'Invalid page input.';
-			exit(0);
-			wp_die();
-		}
-	}
-
 
 	// TODO: change to update key
 	// Validate cross-site request forgery security token.
@@ -50,26 +65,22 @@ function getAjaxData( ) {
 	*/
 
 	// input
-	$viewType = 		$_POST[ 'viewType' ];
-	$postType = $_POST[ 'postType' ];
-	$postId = 	$_POST[ 'postId' ]; // post or category id
-
-	$category=''; $offset='10';
-
-	// Used for infinite scroll
-	$offset = $_POST[ 'offsetPosts' ];
-	$category = $_POST[ 'category' ];
-
-	if(!empty($viewType) && !empty($postType)){
-		$pageContent = "missing view or post type.";
-	}
+	$viewType = portfoliotheme_ajax_input( 'viewType' );
+	$postType = portfoliotheme_ajax_input( 'postType' );
+	$postId = absint( portfoliotheme_ajax_input( 'postId' ) ); // post or category id
 
 	if($viewType === 'archive'){
+		if ( ! in_array( $postType, array( 'work', 'blog', 'about' ), true ) ) {
+			portfoliotheme_ajax_not_found();
+		}
 		get_template_part( 'templates/index', $postType );
 
 	} elseif ($viewType === 'category') {
-		$categoryId = $postId;
-		validateIntegerInput($categoryId);
+		$category = get_term( $postId, 'category' );
+		if ( 'blog' !== $postType || ! $category instanceof WP_Term ) {
+			portfoliotheme_ajax_not_found();
+		}
+		$categoryId = $category->term_id;
 		$args = array(
 			'posts_per_page'   => 10,
 			'offset'           => '',
@@ -88,7 +99,7 @@ function getAjaxData( ) {
 		);
 		$posts = get_posts( $args );
 		?>
-		<div id="page_category_<?php echo $categoryId; ?>"  data-page-title="<?php echo strip_tags(esc_attr(get_the_category_by_id($categoryId))); ?>" data-view-type="category" data-post-type="blog">
+		<div id="page_category_<?php echo $categoryId; ?>"  data-page-title="<?php echo esc_attr(strip_tags($category->name)); ?>" data-view-type="category" data-post-type="blog">
 			<div class="title_wrapper">
 				<div class="title">
 					<h2>
@@ -111,25 +122,17 @@ function getAjaxData( ) {
 
 
 	} elseif ($viewType === 'single') {
-		if(empty($postId)){
-			echo "viewType is single, and postId is missing.";
-		} else {
-			validateIntegerInput($postId);
-
-			if ($postType === 'work') {
-				$templateName = 'work_post';
-			} elseif ($postType === 'blog') {
-				$templateName = 'blog_post';
-			} elseif ($postType === 'about') {
-				$templateName = 'blog_post';
-			}
-
-			global $post;
-			$post = get_post($postId);
-			setup_postdata($post);
-			get_template_part( 'templates/index', $templateName );
-			wp_reset_postdata();
+		$templates = array( 'work' => 'work_post', 'blog' => 'blog_post' );
+		$requested = $postId ? get_post( $postId ) : null;
+		if ( ! isset( $templates[ $postType ] ) || ! $requested || $requested->post_type !== $postType || ! portfoliotheme_ajax_can_view( $requested ) ) {
+			portfoliotheme_ajax_not_found();
 		}
+
+		global $post;
+		$post = $requested;
+		setup_postdata($post);
+		get_template_part( 'templates/index', $templates[ $postType ] );
+		wp_reset_postdata();
 	}
 
 	/*
@@ -137,10 +140,13 @@ function getAjaxData( ) {
 	*						Infinite scroll
 	*
 	*/
-	elseif (isset($offset) && isset($category)) {
+	elseif (isset($_POST['offsetPosts']) && isset($_POST['category'])) {
+		if ( ! in_array( $postType, array( 'work', 'blog' ), true ) ) {
+			portfoliotheme_ajax_not_found();
+		}
 		global $post;
-		validateIntegerInput($offset);
-		validateIntegerInput($category);
+		$offset = absint( portfoliotheme_ajax_input( 'offsetPosts' ) );
+		$category = absint( portfoliotheme_ajax_input( 'category' ) );
 		$args = array(
 			'posts_per_page'   => 10,
 			'offset'           => $offset,
@@ -177,7 +183,7 @@ function getAjaxData( ) {
 	*
 	*/
 	else {
-		get_template_part( 'templates/index', '404' );
+		portfoliotheme_ajax_not_found();
 	}
 
 	wp_die();

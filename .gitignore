@@ -3,3 +3,4 @@ wp-config.*
 .notes.md
 *.code-workspace
 backups/
+CLAUDE.md

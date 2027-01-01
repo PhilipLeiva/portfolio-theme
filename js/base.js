@@ -156,6 +156,10 @@ jQuery(document).ready( function() {
 					// console.log('AJAX error');
 					if (xhr.status === 403) {
 						displayPage('page_error_403', false, xhr.responseText);
+					} else if (xhr.status === 404 && visiblePage !== 'page_error_404') {
+						// Drop an earlier copy so the id stays unique.
+						jQuery('#page_error_404').remove();
+						displayPage('page_error_404', false, xhr.responseText);
 					} else {
 						// console.log(xhr.responseText);
 						// console.log(xhr.status);

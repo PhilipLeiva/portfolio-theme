@@ -4,8 +4,15 @@ Notable changes to this theme. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Security
+- The AJAX loader no longer returns draft, private or trashed content to visitors without permission to read it. Single views are limited to work and blog posts, and `postType` is allow-listed.
+- Password-protected work items no longer show slide images, demo links or slide meta before the password is entered, on both the normal page and the AJAX view.
+
+### Changed
+- Invalid AJAX requests return the 404 template with a 404 status, and the client displays it.
+
 ### Added
-- `CLAUDE.md`, `CHANGELOG.md` and `BACKLOG.md`.
+- `CHANGELOG.md` and `BACKLOG.md`.
 - `backups/` ignored for local-only snapshots, dumps and credentials (replaces the earlier `archive/` entry).
 
 ### Fixed
