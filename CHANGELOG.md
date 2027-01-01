@@ -12,7 +12,7 @@ Notable changes to this theme. The format follows [Keep a Changelog](https://kee
 - Invalid AJAX requests return the 404 template with a 404 status, and the client displays it.
 
 ### Added
-- `CLAUDE.md`, `CHANGELOG.md` and `BACKLOG.md`.
+- `CHANGELOG.md` and `BACKLOG.md`.
 - `backups/` ignored for local-only snapshots, dumps and credentials (replaces the earlier `archive/` entry).
 
 ### Fixed
